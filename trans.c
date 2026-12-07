@@ -22,6 +22,60 @@ int is_transpose(int M, int N, int A[N][M], int B[M][N]);
 char transpose_submit_desc[] = "Transpose submission";
 void transpose_submit(int M, int N, int A[N][M], int B[M][N])
 {
+    int x0, x1, x2, x3, x4, x5, x6, x7;
+
+    if ((M == 32 && N == 32) || (M == 64 && N == 64)) {
+        for (int i = 0; i < N; i += 8) {
+            for (int j = 0; j < M; j += 8) {
+                if (M == 32) {
+                    for (int r = i; r < i + 8; ++r) {
+                        x0 = A[r][j]; x1 = A[r][j + 1];
+                        x2 = A[r][j + 2]; x3 = A[r][j + 3];
+                        x4 = A[r][j + 4]; x5 = A[r][j + 5];
+                        x6 = A[r][j + 6]; x7 = A[r][j + 7];
+
+                        B[j][r] = x0;     B[j + 1][r] = x1;
+                        B[j + 2][r] = x2; B[j + 3][r] = x3;
+                        B[j + 4][r] = x4; B[j + 5][r] = x5;
+                        B[j + 6][r] = x6; B[j + 7][r] = x7;
+                    }
+                } else {
+                    for (int r = i; r < i + 4; ++r) {
+                        x0 = A[r][j]; x1 = A[r][j + 1];
+                        x2 = A[r][j + 2]; x3 = A[r][j + 3];
+                        x4 = A[r][j + 4]; x5 = A[r][j + 5];
+                        x6 = A[r][j + 6]; x7 = A[r][j + 7];
+
+                        B[j][r] = x0;         B[j + 1][r] = x1;
+                        B[j + 2][r] = x2;     B[j + 3][r] = x3;
+                        B[j][r + 4] = x4;     B[j + 1][r + 4] = x5;
+                        B[j + 2][r + 4] = x6; B[j + 3][r + 4] = x7;
+                    }
+                    for (int c = j; c < j + 4; ++c) {
+                        x0 = B[c][i + 4]; x1 = B[c][i + 5];
+                        x2 = B[c][i + 6]; x3 = B[c][i + 7];
+                        x4 = A[i + 4][c]; x5 = A[i + 5][c];
+                        x6 = A[i + 6][c]; x7 = A[i + 7][c];
+
+                        B[c][i + 4] = x4; B[c][i + 5] = x5;
+                        B[c][i + 6] = x6; B[c][i + 7] = x7;
+                        B[c + 4][i] = x0; B[c + 4][i + 1] = x1;
+                        B[c + 4][i + 2] = x2; B[c + 4][i + 3] = x3;
+
+                        for (int r = i + 4; r < i + 8; ++r)
+                            B[c + 4][r] = A[r][c + 4];
+                    }
+                }
+            }
+        }
+        return;
+    }
+
+    for (int i = 0; i < N; i += 16)
+        for (int j = 0; j < M; j += 16)
+            for (int r = i; r < N && r < i + 16; ++r)
+                for (int c = j; c < M && c < j + 16; ++c)
+                    B[c][r] = A[r][c];
 }
 
 /*
